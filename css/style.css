@@ -2,7 +2,7 @@
 *{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif;background:var(--gris);color:#1d2430}
 header{display:flex;justify-content:space-between;align-items:center;padding:10px 24px;background:var(--bleu);color:#fff}
 header a{color:#fff}.brand{display:flex;gap:10px;align-items:center;text-decoration:none}.brand small{display:block;opacity:.8;font-size:12px}.logo{display:block;width:100px;height:68px;object-fit:contain;background:#fff;border-radius:4px}
-main{max-width:1250px;margin:20px auto;padding:0 16px}footer{text-align:center;color:#667;font-size:12px;padding:20px}
+main{max-width:125px;margin:20px auto;padding:0 16px}footer{text-align:center;color:#667;font-size:12px;padding:20px}
 .card{background:#fff;border:1px solid var(--bord);border-radius:10px;padding:18px 20px;margin-bottom:16px}.narrow{max-width:420px;margin:40px auto}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}.grid2.tight{gap:0 12px}@media(max-width:850px){.grid2{grid-template-columns:1fr}}
 h2,h3,h4{margin:.2em 0 .6em;color:var(--bleu)}label{display:block;margin:8px 0;font-size:13px;color:#445}label small{color:#889}
