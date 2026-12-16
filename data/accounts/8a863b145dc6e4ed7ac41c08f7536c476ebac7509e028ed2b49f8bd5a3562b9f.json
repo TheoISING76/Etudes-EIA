@@ -5,7 +5,39 @@
       "id": "mxpzd4nvtl98",
       "owner": "Test1",
       "created": "2026-12-16T10:21:20.731Z",
-      "modules": {},
+      "modules": {
+        "chemin": {
+          "base": {
+            "type": "Chemin de câbles tôle perforée",
+            "maxW": 600,
+            "maxH": 105,
+            "reserve": 30,
+            "sep": "cloison",
+            "sepDist": 200,
+            "maxLayers": 2,
+            "gap": 2,
+            "tabMax": 3,
+            "tabSpacing": 200
+          },
+          "chemins": [
+            {
+              "id": "mxpzd67s1biz",
+              "nom": "CH-01",
+              "type": "Conduit (tube IRL / ICTA)",
+              "rows": [
+                {
+                  "type": "U1000R2V (90°C)",
+                  "section": "3G2,5",
+                  "nb": 1,
+                  "cat": "CFO",
+                  "d": ""
+                }
+              ]
+            }
+          ],
+          "updated": "2026-12-16T10:21:27.543Z"
+        }
+      },
       "affaire": "P.1020713.3.23",
       "intitule": "STDP - Dépôt pétrolier",
       "client": "FIP - STDP",
