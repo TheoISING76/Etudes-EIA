@@ -13,7 +13,7 @@
 <button id="feedbackToggle" class="feedback-toggle" type="button" aria-expanded="false" aria-controls="feedbackPanel" onclick="toggleFeedback()">Assistance</button>
 <section id="feedbackPanel" class="feedback-panel" role="dialog" aria-labelledby="feedbackTitle" hidden>
   <div class="feedback-heading"><h2 id="feedbackTitle">Commentaires</h2><button class="ghost sm" type="button" aria-label="Fermer les commentaires" onclick="toggleFeedback()">Fermer</button></div>
-  <p class="feedback-note">Propose une amélioration, signale un bug ou partage un autre retour. Les commentaires sont publics.</p>
+  <p class="feedback-note">Propose une amélioration, signale un bug ou partage un autre retour. Les commentaires et identifiants sont publics ; connecte-toi pour publier.</p>
   <form onsubmit="submitFeedback(event)">
     <label for="feedbackCategory">Type de retour</label>
     <select id="feedbackCategory" required>

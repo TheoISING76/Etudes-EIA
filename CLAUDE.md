@@ -31,7 +31,7 @@ Navigation par hash : `#/projets`, `#/projet/<id>`, `#/chemin/<id>`.
 - Projet : `affaire, intitule, client, phase, auteur, verif, approb, logo (dataURL PNG ≤400 px), owner, modules{}`.
 - `modules.chemin` : `base` (type, maxW, maxH, reserve %, sep = non|cloison|distance|tablettes, sepDist, maxLayers, gap, tabMax, tabSpacing) et `chemins[]` (`nom, type, rows[]` avec `type, section, nb, cat, d`).
 - Les `d` vides = Ø estimé par `estimateDiameter()`.
-- `data/feedback.json` : `comments[]` partagés publiquement (`id, category, comment, page, createdAt`, `response` facultatif). La lecture est publique ; l'envoi utilise le jeton GitHub Contents du navigateur. Les réponses sont ajoutées manuellement au fichier.
+- `data/feedback.json` : `comments[]` partagés publiquement (`id, author, category, comment, page, createdAt`, `response` facultatif). La lecture est publique ; l'envoi exige une session applicative et utilise le jeton GitHub Contents du navigateur. Les réponses sont ajoutées manuellement au fichier.
 
 ## Module 1 : Dimensionnement de cheminement (fait)
 1. Paramètres de base + nombre de cheminements (nom, type).

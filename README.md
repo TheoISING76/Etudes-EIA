@@ -9,7 +9,7 @@ Site web statique (HTML/CSS/JavaScript, sans serveur) d'aide aux études EIA, h�
   1. Paramètres de base : nombre et type de cheminements, tailles maxi, réserve, séparation CFO/CFA, couches maxi, espacement.
   2. Tableau des câbles par cheminement (type, section, nombre, CFO/CFA/Autre) ; diamètre extérieur estimé automatiquement, modifiable.
   3. Choix automatique de la plus petite solution conforme, coupe cotée, vue 3D, folio A3, export PDF et DXF.
-- **Assistance** : bouton fixe en bas à droite pour publier une amélioration, un bug ou un autre commentaire et consulter les retours communs. Les commentaires, la page concernée et la date sont publics et enregistrés dans `data/feedback.json`. La lecture est publique ; publier nécessite le jeton GitHub configuré dans le navigateur, avec **Contents : lecture et écriture**.
+- **Assistance** : bouton fixe en bas à droite pour publier une amélioration, un bug ou un autre commentaire et consulter les retours communs. La publication nécessite une connexion ; l’identifiant du compte, le commentaire, la page et la date sont publics dans `data/feedback.json`. Le jeton GitHub configuré dans le navigateur doit avoir **Contents : lecture et écriture**.
 
 ## Données
 Les comptes et projets sont stockés sous forme de fichiers JSON publics dans `data/accounts/` du dépôt GitHub. À la première connexion sur chaque navigateur, saisir un jeton GitHub à accès fin limité à ce dépôt, avec les permissions **Contents : lecture et écriture**. Le jeton est conservé dans le `localStorage` de ce navigateur et n'est pas envoyé dans les fichiers du dépôt.

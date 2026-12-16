@@ -120,13 +120,15 @@ function renderFeedback(comments) {
     if (!item || !['Amélioration', 'Bug', 'Autre'].includes(item.category) ||
         typeof item.comment !== 'string' || typeof item.page !== 'string' ||
         typeof item.createdAt !== 'string' || Number.isNaN(Date.parse(item.createdAt)) ||
+        (item.author !== undefined && typeof item.author !== 'string') ||
         (item.response !== undefined && typeof item.response !== 'string')) {
       throw new Error('Un commentaire enregistré est invalide.');
     }
+    const author = item.author?.trim() || 'Identifiant non renseigné';
     const response = item.response?.trim()
       ? `<div class="feedback-response"><strong>Réponse</strong><p>${esc(item.response)}</p></div>`
       : '';
-    return `<article class="feedback-item"><strong>${esc(item.category)}</strong> · <small>${esc(new Date(item.createdAt).toLocaleString('fr-FR'))} · ${esc(item.page)}</small><p>${esc(item.comment)}</p>${response}</article>`;
+    return `<article class="feedback-item"><strong>${esc(item.category)}</strong> · <small>${esc(author)} · ${esc(new Date(item.createdAt).toLocaleString('fr-FR'))} · ${esc(item.page)}</small><p>${esc(item.comment)}</p>${response}</article>`;
   }).join('');
 }
 async function loadFeedback() {
@@ -183,6 +185,10 @@ async function submitFeedback(event) {
   const token = localStorage.getItem(TOKEN_KEY);
   const text = $('#feedbackText').value.trim();
   const category = $('#feedbackCategory').value;
+  if (!user) {
+    status.textContent = 'Connecte-toi à ton compte pour publier un commentaire identifié.';
+    return;
+  }
   if (!token) {
     status.textContent = 'Configure un jeton GitHub avec Contents en lecture/écriture pour publier un commentaire.';
     return;
@@ -193,6 +199,7 @@ async function submitFeedback(event) {
   }
   const comment = {
     id: uid(),
+    author: user,
     category,
     comment: text,
     page: location.hash || '#/projets',
