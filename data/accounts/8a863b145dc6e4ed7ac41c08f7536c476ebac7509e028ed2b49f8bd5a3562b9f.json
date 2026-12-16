@@ -16,7 +16,7 @@
             "sepDist": 200,
             "maxLayers": 10,
             "gap": 2,
-            "tabMax": 3,
+            "tabMax": 12,
             "tabSpacing": 200
           },
           "chemins": [
@@ -42,7 +42,7 @@
               ]
             }
           ],
-          "updated": "2026-12-16T10:22:13.676Z"
+          "updated": "2026-12-16T10:22:25.363Z"
         }
       },
       "affaire": "P.1020713.3.23",
