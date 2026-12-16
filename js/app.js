@@ -133,7 +133,7 @@ async function loadFeedback() {
   const status = $('#feedbackStatus');
   status.textContent = 'Chargement des commentaires…';
   try {
-    const { comments } = await readFeedbackFile();
+    const { comments } = await readFeedbackFile(localStorage.getItem(TOKEN_KEY));
     renderFeedback(comments);
     status.textContent = '';
   } catch (error) {
