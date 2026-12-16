@@ -12,7 +12,7 @@
             "maxW": 110,
             "maxH": 105,
             "reserve": 30,
-            "sep": "cloison",
+            "sep": "tablettes",
             "sepDist": 200,
             "maxLayers": 2,
             "gap": 2,
@@ -35,7 +35,7 @@
               ]
             }
           ],
-          "updated": "2026-12-16T10:21:35.837Z"
+          "updated": "2026-12-16T10:21:42.245Z"
         }
       },
       "affaire": "P.1020713.3.23",
