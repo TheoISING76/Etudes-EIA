@@ -14,7 +14,7 @@ Site web statique (HTML/CSS/JavaScript, sans serveur) d'aide aux études EIA, h�
 ## Données
 Les comptes et projets sont stockés sous forme de fichiers JSON publics dans `data/accounts/` du dépôt GitHub. À la première connexion sur chaque navigateur, saisir un jeton GitHub à accès fin limité à ce dépôt, avec les permissions **Contents : lecture et écriture**. Le jeton est conservé dans le `localStorage` de ce navigateur et n'est pas envoyé dans les fichiers du dépôt.
 
-Les retours d'assistance sont mutualisés dans `data/feedback.json` et visibles par tous les visiteurs. Ne pas y saisir d'information confidentielle ou personnelle.
+Les retours d'assistance sont mutualisés dans `data/feedback.json` et visibles par tous les visiteurs. Pour répondre à un commentaire, modifier son objet dans ce fichier et ajouter un champ texte `"response": "..."` ; la réponse apparaîtra dans le panneau après publication sur GitHub Pages. Ne pas y saisir d'information confidentielle ou personnelle.
 
 Les données et les empreintes SHA-256 des mots de passe sont publiques : cette connexion n'est pas sécurisée et ne doit pas servir à protéger des informations confidentielles. Une synchronisation récupère les données au login ou au rechargement de la page ; les modifications sont envoyées automatiquement avec un court délai. Les modifications simultanées depuis plusieurs machines peuvent entrer en conflit. L'export/import `.json` reste disponible.
 

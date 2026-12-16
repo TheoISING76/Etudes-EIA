@@ -119,10 +119,14 @@ function renderFeedback(comments) {
   list.innerHTML = [...comments].reverse().map(item => {
     if (!item || !['Amélioration', 'Bug', 'Autre'].includes(item.category) ||
         typeof item.comment !== 'string' || typeof item.page !== 'string' ||
-        typeof item.createdAt !== 'string' || Number.isNaN(Date.parse(item.createdAt))) {
+        typeof item.createdAt !== 'string' || Number.isNaN(Date.parse(item.createdAt)) ||
+        (item.response !== undefined && typeof item.response !== 'string')) {
       throw new Error('Un commentaire enregistré est invalide.');
     }
-    return `<article class="feedback-item"><strong>${esc(item.category)}</strong> · <small>${esc(new Date(item.createdAt).toLocaleString('fr-FR'))} · ${esc(item.page)}</small><p>${esc(item.comment)}</p></article>`;
+    const response = item.response?.trim()
+      ? `<div class="feedback-response"><strong>Réponse</strong><p>${esc(item.response)}</p></div>`
+      : '';
+    return `<article class="feedback-item"><strong>${esc(item.category)}</strong> · <small>${esc(new Date(item.createdAt).toLocaleString('fr-FR'))} · ${esc(item.page)}</small><p>${esc(item.comment)}</p>${response}</article>`;
   }).join('');
 }
 async function loadFeedback() {
