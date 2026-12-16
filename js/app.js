@@ -1,19 +1,99 @@
 // ---------- Stockage (navigateur) ----------
 const DB_KEY = 'eia_db_v1';
+const TOKEN_KEY = 'eia_github_token_v1';
+const GITHUB_REPO = 'TheoISING76/Etudes-EIA';
 const db = JSON.parse(localStorage.getItem(DB_KEY) || '{"users":{},"projects":[]}');
-const save = () => { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { alert('Stockage du navigateur plein : exportez puis supprimez d\'anciens projets.'); } };
+const saveLocal = () => { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { alert('Stockage du navigateur plein : exportez puis supprimez d\'anciens projets.'); } };
 const $ = s => document.querySelector(s), app = () => $('#app');
 let user = sessionStorage.getItem('eia_user');
+let accountPath = null, remoteSha = null, remoteSaveTimer = null, remoteSaveQueue = Promise.resolve();
+let syncMessage = '';
 const hash = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const opt = (list, v) => list.map(x => `<option ${x == v ? 'selected' : ''}>${esc(x)}</option>`).join('');
 const download = (name, data, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); };
 const safe = s => String(s).replace(/[\\/:*?"<>|]+/g, '_');
 
+function setSyncMessage(message, error = false) {
+  syncMessage = message;
+  const status = $('#syncStatus');
+  if (status) {
+    status.textContent = message;
+    status.className = error ? 'err' : 'muted';
+  }
+}
+function save() {
+  saveLocal();
+  if (!user || !accountPath || !localStorage.getItem(TOKEN_KEY)) {
+    setSyncMessage('Non synchronisé avec GitHub', true);
+    return;
+  }
+  clearTimeout(remoteSaveTimer);
+  setSyncMessage('Modifications en attente de synchronisation…');
+  remoteSaveTimer = setTimeout(() => {
+    const targetUser = user, targetPath = accountPath;
+    const snapshot = JSON.stringify({ userHash: db.users[user]?.h, projects: db.projects.filter(p => p.owner === user) }, null, 2);
+    remoteSaveQueue = remoteSaveQueue.catch(() => {}).then(async () => {
+      const token = localStorage.getItem(TOKEN_KEY);
+      if (!token || !targetPath || user !== targetUser || accountPath !== targetPath) throw new Error('La session a changé avant la synchronisation.');
+      const response = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${targetPath}`, {
+        method: 'PUT',
+        headers: {
+          Accept: 'application/vnd.github+json',
+          Authorization: `Bearer ${token}`,
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          message: `Synchronisation des projets EIA (${user})`,
+          content: encodeBase64(snapshot),
+          ...(remoteSha ? { sha: remoteSha } : {})
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || `Erreur GitHub ${response.status}`);
+      if (user === targetUser && accountPath === targetPath) {
+        remoteSha = result.content.sha;
+        setSyncMessage('Synchronisé avec GitHub');
+      }
+    }).catch(error => {
+      if (user === targetUser && accountPath === targetPath) {
+        setSyncMessage(`Échec de synchronisation : ${error.message}`, true);
+        console.error('Synchronisation GitHub impossible', error);
+      }
+    });
+  }, 900);
+}
+function encodeBase64(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+function decodeBase64(text) {
+  const binary = atob(text.replace(/\s/g, ''));
+  return new TextDecoder().decode(Uint8Array.from(binary, c => c.charCodeAt(0)));
+}
+async function readRemoteAccount(path, token) {
+  const response = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${path}`, {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      'X-GitHub-Api-Version': '2022-11-28'
+    }
+  });
+  if (response.status === 404) { remoteSha = null; return null; }
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.message || `Erreur GitHub ${response.status}`);
+  remoteSha = result.sha;
+  return JSON.parse(decodeBase64(result.content));
+}
+async function accountFilePath(login) { return `data/accounts/${await hash(login)}.json`; }
+
 // ---------- Navigation ----------
 window.addEventListener('hashchange', route);
 function route() {
-  $('#who').innerHTML = user ? `👤 ${esc(user)} · <a href="#" onclick="logout()">Changer d'utilisateur</a>` : '';
+  $('#who').innerHTML = user ? `👤 ${esc(user)} · <span id="syncStatus" class="${syncMessage.includes('Échec') || syncMessage.includes('Non synchronisé') ? 'err' : 'muted'}">${esc(syncMessage)}</span> · <a href="#" onclick="logout()">Changer d'utilisateur</a>` : '';
   if (!user) return viewLogin();
   const [, page, id] = location.hash.split('/');
   const proj = db.projects.find(p => p.id === id && p.owner === user);
@@ -21,23 +101,69 @@ function route() {
   if (page === 'chemin' && proj) return viewChemin(proj);
   viewProjects();
 }
-function logout() { sessionStorage.removeItem('eia_user'); user = null; location.hash = ''; route(); }
+function logout() {
+  clearTimeout(remoteSaveTimer);
+  sessionStorage.removeItem('eia_user');
+  user = null; accountPath = null; remoteSha = null;
+  location.hash = ''; route();
+}
 
 // ---------- Connexion ----------
 function viewLogin() {
-  app().innerHTML = `<section class="card narrow"><h2>Connexion</h2>
-  <p class="muted">Identifiant et mot de passe locaux pour retrouver vos projets. Ce n'est pas une authentification sécurisée.</p>
+  app().innerHTML = `<section class="card narrow login-card"><h2>Connexion</h2>
+  <p class="muted login-intro">Connecte-toi pour retrouver tes projets depuis tes appareils. Le stockage GitHub est public et ne protège pas les données confidentielles.</p>
   <label>Identifiant<input id="lg" autocomplete="username"></label>
   <label>Mot de passe<input id="pw" type="password" autocomplete="current-password"></label>
-  <div class="row"><button onclick="login(false)">Se connecter</button><button class="ghost" onclick="login(true)">Créer le compte</button></div>
+  <details class="token-settings"><summary>Configuration GitHub (à faire sur chaque appareil)</summary>
+    <label>Jeton à accès fin<input id="ghToken" type="password" autocomplete="off" placeholder="Colle ton jeton GitHub ici"></label>
+    <small class="login-help">Limite le jeton au dépôt TheoISING76/Etudes-EIA et à Contents : lecture et écriture. Il reste enregistré dans ce navigateur.</small>
+  </details>
+  <div class="login-actions"><button onclick="login(false)">Se connecter</button><button class="ghost" onclick="login(true)">Créer un compte</button></div>
   <p id="msg" class="err"></p></section>`;
 }
 async function login(create) {
-  const l = $('#lg').value.trim(), h = await hash($('#pw').value);
+  const l = $('#lg').value.trim(), password = $('#pw').value, h = await hash(password);
+  const enteredToken = $('#ghToken').value.trim();
+  const token = enteredToken || localStorage.getItem(TOKEN_KEY);
   if (!l) return $('#msg').textContent = 'Saisissez un identifiant.';
-  if (create) { if (db.users[l]) return $('#msg').textContent = 'Ce compte existe déjà.'; db.users[l] = { h }; save(); }
-  else if (!db.users[l] || db.users[l].h !== h) return $('#msg').textContent = 'Identifiant ou mot de passe incorrect.';
-  user = l; sessionStorage.setItem('eia_user', l); location.hash = '#/projets'; route();
+  if (!password) return $('#msg').textContent = 'Saisissez un mot de passe.';
+  if (!token) {
+    $('.token-settings').open = true;
+    return $('#msg').textContent = 'Ajoute ton jeton GitHub pour continuer.';
+  }
+  if (enteredToken) localStorage.setItem(TOKEN_KEY, enteredToken);
+  try {
+    const path = await accountFilePath(l);
+    const remote = await readRemoteAccount(path, token);
+    if (create) {
+      if (remote || db.users[l]) return $('#msg').textContent = 'Ce compte existe déjà. Connectez-vous pour récupérer ses projets.';
+      db.users[l] = { h };
+      db.projects = db.projects.filter(p => p.owner !== l);
+      user = l; accountPath = path;
+      saveLocal();
+      setSyncMessage('Création du compte en cours…');
+      save();
+    } else if (remote) {
+      if (typeof remote.userHash !== 'string') throw new Error('Le fichier du compte est invalide.');
+      if (remote.userHash !== h) return $('#msg').textContent = 'Identifiant ou mot de passe incorrect.';
+      if (!Array.isArray(remote.projects)) throw new Error('Le fichier du compte est invalide.');
+      db.users[l] = { h };
+      db.projects = db.projects.filter(p => p.owner !== l).concat(remote.projects.map(p => ({ ...p, owner: l })));
+      saveLocal();
+      user = l; accountPath = path;
+      setSyncMessage('Synchronisé avec GitHub');
+    } else if (db.users[l]?.h === h) {
+      user = l; accountPath = path;
+      setSyncMessage('Migration des données locales vers GitHub…');
+      save();
+    } else {
+      return $('#msg').textContent = 'Identifiant ou mot de passe incorrect.';
+    }
+    sessionStorage.setItem('eia_user', l);
+    location.hash = '#/projets'; route();
+  } catch (error) {
+    $('#msg').textContent = `Connexion à GitHub impossible : ${error.message}`;
+  }
 }
 
 // ---------- Projets ----------
@@ -167,4 +293,22 @@ async function exportPDF(only) {
   host.remove();
   doc.save(only === undefined ? `${safe(P.affaire)}_Coupes_cheminements.pdf` : `${safe(list[0].c.nom)}.pdf`);
 }
-route();
+async function restoreSession() {
+  if (!user) return route();
+  try {
+    accountPath = await accountFilePath(user);
+    const token = localStorage.getItem(TOKEN_KEY);
+    const remote = await readRemoteAccount(accountPath, token);
+    if (!remote || typeof remote.userHash !== 'string' || !Array.isArray(remote.projects)) throw new Error('Compte distant introuvable ou invalide.');
+    if (db.users[user]?.h && db.users[user].h !== remote.userHash) throw new Error('Le compte distant ne correspond pas à cette session.');
+    db.users[user] = { h: remote.userHash };
+    db.projects = db.projects.filter(p => p.owner !== user).concat(remote.projects.map(p => ({ ...p, owner: user })));
+    saveLocal();
+    setSyncMessage(token ? 'Synchronisé avec GitHub' : 'Données chargées en lecture seule : jeton GitHub absent', !token);
+  } catch (error) {
+    setSyncMessage(`Échec de synchronisation : ${error.message}`, true);
+    console.error('Restauration GitHub impossible', error);
+  }
+  route();
+}
+restoreSession();

@@ -12,8 +12,8 @@ Fichier de reprise pour Claude Code (VS Code). Langue de travail : **français**
 ## Choix techniques
 - Site 100 % statique : HTML + CSS + JavaScript sans framework ni build. Ouvrir `index.html` directement suffit pour tester.
 - Bibliothèques embarquées dans `vendor/` (pas de CDN) : jsPDF 2.5.2, svg2pdf.js 2.2.4 (MIT).
-- Données dans le `localStorage` du navigateur (clé `eia_db_v1`), export/import de projet en `.json`.
-- Authentification volontairement simple (identifiant + mot de passe hashé SHA-256, local au navigateur). Non sécurisée, sert à séparer les projets par utilisateur.
+- Cache dans le `localStorage` du navigateur (clé `eia_db_v1`), jeton GitHub à accès fin dans `eia_github_token_v1`, export/import de projet en `.json`.
+- Comptes et projets synchronisés dans `data/accounts/` du dépôt GitHub public via l'API Contents. Authentification volontairement simple (identifiant + empreinte SHA-256 du mot de passe), données publiques et non sécurisées. Jeton limité au dépôt, configuré par navigateur.
 
 ## Structure
 | Fichier | Rôle |

@@ -11,7 +11,9 @@ Site web statique (HTML/CSS/JavaScript, sans serveur) d'aide aux études EIA, h�
   3. Choix automatique de la plus petite solution conforme, coupe cotée, vue 3D, folio A3, export PDF et DXF.
 
 ## Données
-Les données sont stockées dans le navigateur (localStorage). Utiliser « Exporter » pour sauvegarder un projet en `.json` et « Importer » pour le reprendre sur un autre poste.
+Les comptes et projets sont stockés sous forme de fichiers JSON publics dans `data/accounts/` du dépôt GitHub. À la première connexion sur chaque navigateur, saisir un jeton GitHub à accès fin limité à ce dépôt, avec les permissions **Contents : lecture et écriture**. Le jeton est conservé dans le `localStorage` de ce navigateur et n'est pas envoyé dans les fichiers du dépôt.
+
+Les données et les empreintes SHA-256 des mots de passe sont publiques : cette connexion n'est pas sécurisée et ne doit pas servir à protéger des informations confidentielles. Une synchronisation récupère les données au login ou au rechargement de la page ; les modifications sont envoyées automatiquement avec un court délai. Les modifications simultanées depuis plusieurs machines peuvent entrer en conflit. L'export/import `.json` reste disponible.
 
 ## Avertissement
 Les diamètres extérieurs sont estimés et doivent être confirmés avec la documentation fabricant. Les résultats doivent être vérifiés par un ingénieur qualifié.
