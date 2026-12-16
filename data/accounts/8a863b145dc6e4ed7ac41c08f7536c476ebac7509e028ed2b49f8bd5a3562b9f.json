@@ -14,7 +14,7 @@
             "reserve": 30,
             "sep": "tablettes",
             "sepDist": 200,
-            "maxLayers": 2,
+            "maxLayers": 10,
             "gap": 2,
             "tabMax": 3,
             "tabSpacing": 200
@@ -42,7 +42,7 @@
               ]
             }
           ],
-          "updated": "2026-12-16T10:22:05.320Z"
+          "updated": "2026-12-16T10:22:13.676Z"
         }
       },
       "affaire": "P.1020713.3.23",
