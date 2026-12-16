@@ -10,6 +10,25 @@
 <header><a href="#/projets" class="brand"><img class="logo" src="assets/is-ingenierie.jpg" alt="IS Ingénierie"><span><b>EIA Études</b><small>Électricité · Instrumentation · Automatisme</small></span></a><span id="who"></span></header>
 <main id="app"></main>
 <footer>Comptes et projets stockés publiquement sur GitHub ; les jetons d'accès restent dans le navigateur. Résultats à vérifier par un ingénieur qualifié.</footer>
+<button id="feedbackToggle" class="feedback-toggle" type="button" aria-expanded="false" aria-controls="feedbackPanel" onclick="toggleFeedback()">Assistance</button>
+<section id="feedbackPanel" class="feedback-panel" role="dialog" aria-labelledby="feedbackTitle" hidden>
+  <div class="feedback-heading"><h2 id="feedbackTitle">Commentaires</h2><button class="ghost sm" type="button" aria-label="Fermer les commentaires" onclick="toggleFeedback()">Fermer</button></div>
+  <p class="feedback-note">Propose une amélioration, signale un bug ou partage un autre retour. Les commentaires sont publics.</p>
+  <form onsubmit="submitFeedback(event)">
+    <label for="feedbackCategory">Type de retour</label>
+    <select id="feedbackCategory" required>
+      <option value="Amélioration">Amélioration</option>
+      <option value="Bug">Bug</option>
+      <option value="Autre">Autre</option>
+    </select>
+    <label for="feedbackText">Commentaire</label>
+    <textarea id="feedbackText" maxlength="2000" rows="4" required placeholder="Décris ton retour (2 000 caractères maximum)"></textarea>
+    <button id="feedbackSubmit" type="submit">Envoyer</button>
+  </form>
+  <p id="feedbackStatus" class="feedback-status" role="status" aria-live="polite"></p>
+  <h3>Retours partagés</h3>
+  <div id="feedbackList" class="feedback-list" aria-live="polite"></div>
+</section>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/svg2pdf.umd.min.js"></script>
 <script src="js/cables.js"></script>

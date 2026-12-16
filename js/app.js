@@ -2,6 +2,7 @@
 const DB_KEY = 'eia_db_v1';
 const TOKEN_KEY = 'eia_github_token_v1';
 const GITHUB_REPO = 'TheoISING76/Etudes-EIA';
+const FEEDBACK_PATH = 'data/feedback.json';
 const db = JSON.parse(localStorage.getItem(DB_KEY) || '{"users":{},"projects":[]}');
 const saveLocal = () => { try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) { alert('Stockage du navigateur plein : exportez puis supprimez d\'anciens projets.'); } };
 const $ = s => document.querySelector(s), app = () => $('#app');
@@ -89,6 +90,124 @@ async function readRemoteAccount(path, token) {
   return JSON.parse(decodeBase64(result.content));
 }
 async function accountFilePath(login) { return `data/accounts/${await hash(login)}.json`; }
+
+// ---------- Commentaires partagés ----------
+function feedbackApiUrl() {
+  return `https://api.github.com/repos/${GITHUB_REPO}/contents/${FEEDBACK_PATH}`;
+}
+async function readFeedbackFile(token) {
+  const response = await fetch(feedbackApiUrl(), {
+    headers: {
+      Accept: 'application/vnd.github+json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      'X-GitHub-Api-Version': '2022-11-28'
+    }
+  });
+  if (response.status === 404) return { comments: [], sha: null };
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.message || `Erreur GitHub ${response.status}`);
+  const data = JSON.parse(decodeBase64(result.content));
+  if (!Array.isArray(data.comments)) throw new Error('Le fichier des commentaires est invalide.');
+  return { comments: data.comments, sha: result.sha };
+}
+function renderFeedback(comments) {
+  const list = $('#feedbackList');
+  if (!comments.length) {
+    list.innerHTML = '<p class="muted">Aucun commentaire pour le moment.</p>';
+    return;
+  }
+  list.innerHTML = [...comments].reverse().map(item => {
+    if (!item || !['Amélioration', 'Bug', 'Autre'].includes(item.category) ||
+        typeof item.comment !== 'string' || typeof item.page !== 'string' ||
+        typeof item.createdAt !== 'string' || Number.isNaN(Date.parse(item.createdAt))) {
+      throw new Error('Un commentaire enregistré est invalide.');
+    }
+    return `<article class="feedback-item"><strong>${esc(item.category)}</strong> · <small>${esc(new Date(item.createdAt).toLocaleString('fr-FR'))} · ${esc(item.page)}</small><p>${esc(item.comment)}</p></article>`;
+  }).join('');
+}
+async function loadFeedback() {
+  const status = $('#feedbackStatus');
+  status.textContent = 'Chargement des commentaires…';
+  try {
+    const { comments } = await readFeedbackFile();
+    renderFeedback(comments);
+    status.textContent = '';
+  } catch (error) {
+    status.textContent = `Impossible de charger les commentaires : ${error.message}`;
+    console.error('Lecture des commentaires impossible', error);
+  }
+}
+function toggleFeedback() {
+  const panel = $('#feedbackPanel');
+  const open = panel.hidden;
+  panel.hidden = !open;
+  $('#feedbackToggle').setAttribute('aria-expanded', String(open));
+  if (open) {
+    loadFeedback();
+    $('#feedbackText').focus();
+  }
+}
+async function appendFeedback(comment, token) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { comments, sha } = await readFeedbackFile(token);
+    if (!comments.some(item => item.id === comment.id)) comments.push(comment);
+    const response = await fetch(feedbackApiUrl(), {
+      method: 'PUT',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        message: 'Ajout d’un commentaire EIA',
+        content: encodeBase64(JSON.stringify({ comments }, null, 2)),
+        ...(sha ? { sha } : {})
+      })
+    });
+    const result = await response.json();
+    if (response.ok) return;
+    if (![409, 422].includes(response.status) || attempt === 2) {
+      throw new Error(result.message || `Erreur GitHub ${response.status}`);
+    }
+  }
+  throw new Error('Le fichier a été modifié simultanément. Réessaie dans un instant.');
+}
+async function submitFeedback(event) {
+  event.preventDefault();
+  const status = $('#feedbackStatus'), button = $('#feedbackSubmit');
+  const token = localStorage.getItem(TOKEN_KEY);
+  const text = $('#feedbackText').value.trim();
+  const category = $('#feedbackCategory').value;
+  if (!token) {
+    status.textContent = 'Configure un jeton GitHub avec Contents en lecture/écriture pour publier un commentaire.';
+    return;
+  }
+  if (!text || text.length > 2000 || !['Amélioration', 'Bug', 'Autre'].includes(category)) {
+    status.textContent = 'Saisis un commentaire valide (2 000 caractères maximum).';
+    return;
+  }
+  const comment = {
+    id: uid(),
+    category,
+    comment: text,
+    page: location.hash || '#/projets',
+    createdAt: new Date().toISOString()
+  };
+  button.disabled = true;
+  status.textContent = 'Envoi du commentaire…';
+  try {
+    await appendFeedback(comment, token);
+    $('#feedbackText').value = '';
+    await loadFeedback();
+    status.textContent = 'Commentaire publié.';
+  } catch (error) {
+    status.textContent = `Échec de publication : ${error.message}`;
+    console.error('Publication du commentaire impossible', error);
+  } finally {
+    button.disabled = false;
+  }
+}
 
 // ---------- Navigation ----------
 window.addEventListener('hashchange', route);

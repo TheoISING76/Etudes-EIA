@@ -23,7 +23,7 @@ Fichier de reprise pour Claude Code (VS Code). Langue de travail : **français**
 | `js/cables.js` | Catalogue des 12 types de câbles, sections, estimation du Ø extérieur, types de cheminements et tailles catalogue |
 | `js/calc.js` | Dimensionnement : rangement en couches, compartiments CFO/CFA/Autre, choix de la plus petite solution, conduits (règle 1/3) |
 | `js/draw.js` | Géométrie en mm → coupe SVG cotée, vue 3D cavalière, folio A3 avec cartouche, export DXF R12 |
-| `js/app.js` | Interface : connexion, projets, fiche projet, module en 3 onglets, exports PDF/DXF |
+| `js/app.js` | Interface : connexion, projets, retours d'assistance partagés, module en 3 onglets, exports PDF/DXF |
 
 Navigation par hash : `#/projets`, `#/projet/<id>`, `#/chemin/<id>`.
 
@@ -31,6 +31,7 @@ Navigation par hash : `#/projets`, `#/projet/<id>`, `#/chemin/<id>`.
 - Projet : `affaire, intitule, client, phase, auteur, verif, approb, logo (dataURL PNG ≤400 px), owner, modules{}`.
 - `modules.chemin` : `base` (type, maxW, maxH, reserve %, sep = non|cloison|distance|tablettes, sepDist, maxLayers, gap, tabMax, tabSpacing) et `chemins[]` (`nom, type, rows[]` avec `type, section, nb, cat, d`).
 - Les `d` vides = Ø estimé par `estimateDiameter()`.
+- `data/feedback.json` : `comments[]` partagés publiquement (`id, category, comment, page, createdAt`). La lecture est publique ; l'envoi utilise le jeton GitHub Contents du navigateur.
 
 ## Module 1 : Dimensionnement de cheminement (fait)
 1. Paramètres de base + nombre de cheminements (nom, type).
@@ -45,7 +46,7 @@ Navigation par hash : `#/projets`, `#/projet/<id>`, `#/chemin/<id>`.
 - Nouveaux modules à ajouter dans `viewProject()` (carte de module) + une vue dédiée.
 
 ## Tests
-Pas de suite de tests. Vérification manuelle : ouvrir `index.html`, créer un compte, un projet, saisir des câbles, calculer, exporter PDF et DXF. La console du navigateur ne doit afficher aucune erreur.
+Pas de suite de tests. Vérification manuelle : ouvrir `index.html`, créer un compte, un projet, saisir des câbles, calculer, exporter PDF et DXF ; tester aussi l'ouverture du panneau Assistance, la lecture et l'envoi d'un commentaire. La console du navigateur ne doit afficher aucune erreur.
 
 ## Git
 - Messages de commit en français. Pousser sur `main` publie le site (GitHub Pages).
