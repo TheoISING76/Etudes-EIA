@@ -8,7 +8,7 @@
       "modules": {
         "chemin": {
           "base": {
-            "type": "Chemin de câbles tôle perforée",
+            "type": "Conduit (tube IRL / ICTA)",
             "maxW": 110,
             "maxH": 105,
             "reserve": 30,
@@ -35,7 +35,7 @@
               ]
             }
           ],
-          "updated": "2026-12-16T10:21:42.245Z"
+          "updated": "2026-12-16T10:21:47.755Z"
         }
       },
       "affaire": "P.1020713.3.23",
