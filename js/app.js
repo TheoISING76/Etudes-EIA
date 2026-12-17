@@ -347,11 +347,26 @@ function viewProject(p) {
 const BASE_DEFAULT = { type: 'Chemin de câbles tôle perforée', maxW: 600, maxH: 105, reserve: 30, sep: 'cloison', sepDist: 200, maxLayers: 2, gap: 2, tabMax: 3, tabSpacing: 200 };
 let P, M, tab = 'base';
 const persist = () => { P.modules.chemin = M; M.updated = new Date().toISOString(); save(); const s = $('#saved'); if (s) s.textContent = 'Enregistré ' + new Date().toLocaleTimeString('fr-FR'); };
-const newChemin = i => ({ id: uid(), nom: `CH-${String(i + 1).padStart(2, '0')}`, type: M.base.type, rows: [{ type: 'U1000R2V (90°C)', section: '3G2,5', nb: 1, cat: 'CFO', d: '' }] });
+const makeRules = b => ({
+  minW: 0, maxW: b.maxW, minH: 0, maxH: b.maxH,
+  minReserve: b.reserve, maxReserve: b.reserve,
+  minLayers: 1, maxLayers: b.maxLayers, minGap: b.gap, maxGap: b.gap,
+  minTab: 1, maxTab: b.tabMax, minSepDist: b.sepDist, maxSepDist: b.sepDist,
+  minTabSpacing: b.tabSpacing, maxTabSpacing: b.tabSpacing,
+  sep: b.sep
+});
+const newChemin = i => ({ id: uid(), nom: `CH-${String(i + 1).padStart(2, '0')}`, type: M.base.type, mode: 'dimensionner', rules: makeRules(M.base), rows: [{ type: 'U1000R2V (90°C)', section: '3G2,5', nb: 1, cat: 'CFO', d: '' }] });
 
 function viewChemin(proj) {
   P = proj; M = P.modules.chemin || { base: { ...BASE_DEFAULT }, chemins: [] };
+  M.base ||= { ...BASE_DEFAULT };
+  M.chemins ||= [];
   if (!M.chemins.length) { M.chemins = [newChemin(0)]; }
+  M.chemins.forEach(c => {
+    c.type ||= M.base.type;
+    if (!c.rules) { c.mode = 'dimensionner'; c.rules = makeRules({ ...M.base, type: c.type }); }
+    c.mode ||= 'dimensionner';
+  });
   app().innerHTML = `<p><a href="#/projet/${P.id}">← ${esc(P.affaire)} – ${esc(P.intitule)}</a> <span id="saved" class="muted"></span></p>
   <h2>Dimensionnement de cheminement</h2>
   <nav class="tabs">${[['base', '1. Paramètres de base'], ['cables', '2. Câbles par cheminement'], ['res', '3. Coupes et exports']].map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" onclick="tab='${k}';drawTab()">${l}</button>`).join('')}</nav><div id="tab"></div>`;
@@ -361,20 +376,48 @@ function drawTab() {
   document.querySelectorAll('.tabs button').forEach((b, i) => b.classList.toggle('on', ['base', 'cables', 'res'][i] === tab));
   ({ base: tabBase, cables: tabCables, res: tabRes })[tab]();
 }
-function setBase(k, v) { M.base[k] = typeof BASE_DEFAULT[k] === 'number' ? +v : v; persist(); if (k === 'sep') tabBase(); }
+const RANGE_FIELDS = [
+  ['W', 'Largeur / diamètre (mm)', 'minW', 'maxW'],
+  ['H', 'Hauteur (mm)', 'minH', 'maxH'],
+  ['Réserve (%)', 'Réserve', 'minReserve', 'maxReserve'],
+  ['Couches', 'Nombre de couches maxi', 'minLayers', 'maxLayers'],
+  ['Écart (mm)', 'Espacement entre câbles (mm)', 'minGap', 'maxGap'],
+  ['Tablettes / conduits', 'Nombre de tablettes / conduits', 'minTab', 'maxTab'],
+  ['Séparation (mm)', 'Distance de séparation (mm)', 'minSepDist', 'maxSepDist'],
+  ['Entraxe (mm)', 'Entraxe vertical entre tablettes (mm)', 'minTabSpacing', 'maxTabSpacing']
+];
+function setMode(i, mode) {
+  const c = M.chemins[i];
+  if (mode === 'existant') RANGE_FIELDS.forEach(([, , min, max]) => { c.rules[min] = c.rules[max]; });
+  c.mode = mode; persist(); tabBase();
+}
+function setRule(i, k, v, paired) {
+  const c = M.chemins[i], value = +v;
+  c.rules[k] = value;
+  if (paired) c.rules[paired] = value;
+  persist();
+}
+function setRuleChoice(i, k, v) { M.chemins[i].rules[k] = v; persist(); tabBase(); }
 function tabBase() {
-  const b = M.base, num = (k, l, h = '') => `<label>${l}<input type="number" value="${b[k]}" onchange="setBase('${k}',this.value)">${h ? `<small>${h}</small>` : ''}</label>`;
+  cur = Math.min(cur, M.chemins.length - 1);
+  const c = M.chemins[cur], rules = c.rules, existing = c.mode === 'existant';
+  const num = (k, label, mate) => {
+    const integer = ['minLayers', 'maxLayers', 'minTab', 'maxTab'].includes(k);
+    return `<label>${label}<input type="number" min="0" step="${integer ? '1' : 'any'}" value="${rules[k]}" onchange="setRule(${cur},'${k}',this.value,${mate ? `'${mate}'` : 'null'})"></label>`;
+  };
+  const fields = RANGE_FIELDS.filter(([key]) => !(CHEMIN_TYPES[c.type].conduit && key === 'H')).map(([key, label, minKey, maxKey]) => {
+    if (key === 'W' && CHEMIN_TYPES[c.type].conduit) label = 'Diamètre extérieur (mm)';
+    if (existing) return num(minKey, label, maxKey);
+    return `${num(minKey, `${label} – min.`, null)}${num(maxKey, `${label} – max.`, null)}`;
+  }).join('');
   $('#tab').innerHTML = `<div class="grid2"><section class="card"><h3>Nombre de cheminements à dimensionner</h3>
     <label>Nombre<input type="number" min="1" max="50" value="${M.chemins.length}" onchange="setCount(this.value)"></label>
-    <table class="sheet"><tr><th>Nom</th><th>Type de cheminement</th></tr>${M.chemins.map((c, i) => `<tr><td><input value="${esc(c.nom)}" onchange="M.chemins[${i}].nom=this.value;persist()"></td><td><select onchange="M.chemins[${i}].type=this.value;persist()">${opt(Object.keys(CHEMIN_TYPES), c.type)}</select></td></tr>`).join('')}</table></section>
-    <section class="card"><h3>Règles de base</h3>
-    <label>Type de cheminement par défaut<select onchange="setBase('type',this.value)">${opt(Object.keys(CHEMIN_TYPES), b.type)}</select></label>
-    <div class="grid2 tight">${num('maxW', 'Largeur maxi (mm)', 'Ø maxi pour un conduit')}${num('maxH', 'Hauteur de rive maxi (mm)')}
-    ${num('reserve', 'Réserve (%)', 'Place libre conservée pour extensions')}${num('maxLayers', 'Nombre de couches maxi')}
-    ${num('gap', 'Espacement entre câbles (mm)', 'Marge de manœuvre au tirage')}${num('tabMax', 'Nombre de tablettes / conduits maxi')}</div>
-    <label>Séparation par type de signaux (CFO / CFA / Autre)<select onchange="setBase('sep',this.value)">${[['non', 'Non – câbles mélangés'], ['cloison', 'Oui – cloison séparatrice'], ['distance', 'Oui – distance minimale'], ['tablettes', 'Oui – tablettes distinctes']].map(([v, l]) => `<option value="${v}" ${b.sep === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    ${b.sep === 'distance' ? num('sepDist', 'Distance de séparation (mm)', 'Voir NF C 15-100 § 444 et NF EN 50174-2') : ''}
-    ${num('tabSpacing', 'Entraxe vertical entre tablettes (mm)')}
+    <table class="sheet"><tr><th>Nom</th><th>Type</th><th>Mode</th></tr>${M.chemins.map((x, i) => `<tr><td><input value="${esc(x.nom)}" onchange="M.chemins[${i}].nom=this.value;persist()"></td><td><select onchange="M.chemins[${i}].type=this.value;persist();tabBase()">${opt(Object.keys(CHEMIN_TYPES), x.type)}</select></td><td><select onchange="setMode(${i},this.value)"><option value="existant" ${x.mode === 'existant' ? 'selected' : ''}>Existant</option><option value="dimensionner" ${x.mode !== 'existant' ? 'selected' : ''}>À dimensionner</option></select></td></tr>`).join('')}</table>
+    <label>Caractéristiques à modifier<select onchange="cur=+this.value;tabBase()">${M.chemins.map((x, i) => `<option value="${i}" ${i === cur ? 'selected' : ''}>${esc(x.nom)} – ${esc(x.type)}</option>`).join('')}</select></label></section>
+    <section class="card"><h3>${esc(c.nom)} – ${existing ? 'Caractéristiques fixes' : 'Plage de dimensionnement'}</h3>
+    <p class="muted">${existing ? 'Le calcul vérifie cette dimension exacte; il ne choisit pas une taille supérieure.' : 'Le calcul recherche la plus petite solution dans les plages autorisées. La réserve, les espacements et la séparation utilisent leur minimum; le nombre de couches/tablettes est choisi dans sa plage.'}</p>
+    <div class="grid2 tight">${fields}</div>
+    <label>Séparation par type de signaux (CFO / CFA / Autre)<select onchange="setRuleChoice(${cur},'sep',this.value)">${[['non', 'Non – câbles mélangés'], ['cloison', 'Oui – cloison séparatrice'], ['distance', 'Oui – distance minimale'], ['tablettes', 'Oui – tablettes distinctes']].map(([v, l]) => `<option value="${v}" ${rules.sep === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <button onclick="tab='cables';drawTab()">Suivant : saisir les câbles →</button></section></div>`;
 }
 function setCount(n) { n = Math.max(1, Math.min(50, +n || 1)); while (M.chemins.length < n) M.chemins.push(newChemin(M.chemins.length)); if (n < M.chemins.length && confirm(`Supprimer les ${M.chemins.length - n} dernier(s) cheminement(s) ?`)) M.chemins.length = n; persist(); tabBase(); }
@@ -400,23 +443,31 @@ function dupRow(i) { const rs = M.chemins[cur].rows; rs.splice(i + 1, 0, { ...rs
 function delRow(i) { M.chemins[cur].rows.splice(i, 1); persist(); tabCables(); }
 
 let results = [];
+function pathParameters(c) {
+  const r = c.rules;
+  return {
+    ...r,
+    maxW: r.maxW, maxH: r.maxH, reserve: r.minReserve, maxLayers: r.maxLayers,
+    gap: r.minGap, tabMax: r.maxTab, sepDist: r.minSepDist, tabSpacing: r.minTabSpacing
+  };
+}
 function tabRes() {
-  results = M.chemins.map(c => ({ c, sol: dimension(c.rows, c.type, M.base) }));
+  results = M.chemins.map(c => ({ c, sol: dimension(c.rows, c.type, pathParameters(c), c.mode) }));
   const ok = results.filter(r => !r.sol.error);
   $('#tab').innerHTML = `<section class="card"><div class="row"><button onclick="exportPDF()" ${ok.length ? '' : 'disabled'}>Exporter tous les folios (PDF)</button>
   <button class="ghost" onclick="exportAllDXF()" ${ok.length ? '' : 'disabled'}>Exporter tous les DXF</button></div></section>
-  ${results.map((r, i) => `<section class="card"><div class="row between"><h3>${esc(r.c.nom)} – ${esc(r.c.type)}</h3>
+  ${results.map((r, i) => `<section class="card"><div class="row between"><h3>${esc(r.c.nom)} – ${esc(r.c.type)} <small>(${r.c.mode === 'existant' ? 'existant' : 'à dimensionner'})</small></h3>
   ${r.sol.error ? `<span class="badge ko">${r.sol.error}</span>` : `<span><span class="badge ok">${r.sol.label}</span> <button class="ghost sm" onclick="exportDXF(${i})">DXF</button> <button class="ghost sm" onclick="exportPDF(${i})">PDF</button></span>`}</div>
-  ${r.sol.error ? '' : `<div class="folio">${folioSVG(P, r.c, r.sol, M.base, ok.indexOf(r) + 1, ok.length)}</div>`}</section>`).join('')}`;
+  ${r.sol.error ? '' : `<div class="folio">${folioSVG(P, r.c, r.sol, r.sol.params, ok.indexOf(r) + 1, ok.length)}</div>`}</section>`).join('')}`;
 }
-function exportDXF(i) { const r = results[i]; download(`${safe(r.c.nom)}_${safe(r.sol.label)}.dxf`, toDXF(P, r.c, r.sol, M.base), 'application/dxf'); }
+function exportDXF(i) { const r = results[i]; download(`${safe(r.c.nom)}_${safe(r.sol.label)}.dxf`, toDXF(P, r.c, r.sol, r.sol.params), 'application/dxf'); }
 function exportAllDXF() { results.forEach((r, i) => !r.sol.error && setTimeout(() => exportDXF(i), i * 400)); }
 async function exportPDF(only) {
   const { jsPDF } = window.jspdf, doc = new jsPDF({ orientation: 'l', unit: 'mm', format: 'a3' });
   const ok = results.filter(r => !r.sol.error), list = only === undefined ? ok : [results[only]];
   const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-9999px;top:0'; document.body.appendChild(host);
   for (let k = 0; k < list.length; k++) {
-    const r = list[k]; host.innerHTML = folioSVG(P, r.c, r.sol, M.base, ok.indexOf(r) + 1, ok.length);
+    const r = list[k]; host.innerHTML = folioSVG(P, r.c, r.sol, r.sol.params, ok.indexOf(r) + 1, ok.length);
     if (k) doc.addPage('a3', 'l');
     await doc.svg(host.firstChild, { x: 0, y: 0, width: 420, height: 297 });
   }

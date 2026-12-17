@@ -37,10 +37,11 @@ function minWidth(cables, maxLayers, H, gap) {
 const groupBy = cs => CAT_ORDER.map(cat => ({ cat, cables: cs.filter(c => c.cat === cat) })).filter(g => g.cables.length);
 
 // Répartit les câbles en k lots équilibrés.
-function split(cables, k) {
+function split(cables, k, keepEmpty = false) {
   const lots = Array.from({ length: k }, () => ({ s: 0, c: [] }));
   [...cables].sort((a, b) => b.d - a.d).forEach(c => { const l = lots.reduce((a, b) => (b.s < a.s ? b : a)); l.c.push(c); l.s += c.d; });
-  return lots.map(l => l.c).filter(l => l.length);
+  const out = lots.map(l => l.c);
+  return keepEmpty ? out : out.filter(l => l.length);
 }
 
 // Tente de placer une liste de câbles sur UNE tablette W x H (avec compartiments si séparation).
@@ -66,6 +67,7 @@ function layoutTray(cables, W, H, p) {
 
 // Conduit : règle NF C 15-100 (section occupée <= 1/3 de la section intérieure) + réserve.
 function layoutConduit(cables, D, Di, p) {
+  if (!cables.length) return { conduit: true, D, Di, items: [], fill: 0 };
   const area = cables.reduce((s, c) => s + Math.PI * c.d * c.d / 4, 0), inner = Math.PI * Di * Di / 4;
   if (area > inner / 3 * (1 - p.reserve / 100) || Math.max(...cables.map(c => c.d)) > Di * 0.9) return null;
   // placement simple en rangées dans le cercle
@@ -83,31 +85,60 @@ function layoutConduit(cables, D, Di, p) {
 }
 
 // Point d'entrée : renvoie la meilleure solution pour un cheminement.
-function dimension(rows, typeName, p) {
+function dimension(rows, typeName, p, mode = 'dimensionner') {
   const cables = expandCables(rows);
   if (!cables.length) return { error: 'Aucun câble saisi.' };
   const T = CHEMIN_TYPES[typeName];
-  if (T.conduit) {
-    for (let n = 1; n <= p.tabMax; n++) for (let i = 0; i < T.D.length; i++) {
-      if (T.D[i] > p.maxW) continue;
-      const lots = split(cables, n), sols = lots.map(l => layoutConduit(l, T.D[i], T.Di[i], p));
-      if (sols.every(Boolean)) return { type: typeName, cables, trays: sols, label: `${n} x Ø${T.D[i]} mm` };
-    }
-    return { error: 'Aucun conduit ne convient : augmentez le diamètre maxi ou le nombre de conduits.' };
+  if (!T) return { error: 'Type de cheminement inconnu.' };
+  const limits = [
+    ['largeur / diamètre', p.minW, p.maxW], ['hauteur', p.minH, p.maxH],
+    ['réserve', p.minReserve, p.maxReserve], ['couches', p.minLayers, p.maxLayers],
+    ['espacement', p.minGap, p.maxGap], ['tablettes / conduits', p.minTab, p.maxTab],
+    ['distance de séparation', p.minSepDist, p.maxSepDist], ['entraxe', p.minTabSpacing, p.maxTabSpacing]
+  ];
+  if (limits.some(([, min, max]) => !Number.isFinite(+min) || !Number.isFinite(+max) || +min < 0 || +min > +max)) {
+    return { error: 'Vérifiez les bornes : chaque minimum doit être inférieur ou égal au maximum.' };
   }
-  const sizes = [];
-  T.W.forEach(W => T.H.forEach(H => { if (W <= p.maxW && H <= p.maxH) sizes.push([W, H]); }));
+  if ([p.minLayers, p.maxLayers, p.minTab, p.maxTab].some(n => !Number.isInteger(+n)) || +p.minLayers < 1 || +p.minTab < 1) {
+    return { error: 'Le nombre de couches et de tablettes / conduits doit être un entier positif.' };
+  }
+  if (+p.maxLayers > 100 || +p.maxTab > 50 || +p.maxReserve > 100 || +p.minReserve > 100) {
+    return { error: 'Les couches sont limitées à 100, les tablettes / conduits à 50 et la réserve à 100 %.' };
+  }
+  const minW = +p.minW, maxW = +p.maxW, minH = +p.minH, maxH = +p.maxH;
+  const minTab = +p.minTab, maxTab = mode === 'existant' ? minTab : +p.maxTab;
+  const minLayers = +p.minLayers, maxLayers = mode === 'existant' ? minLayers : +p.maxLayers;
+  const settings = { ...p, reserve: +p.minReserve, maxLayers: minLayers, gap: +p.minGap, sepDist: +p.minSepDist, tabSpacing: +p.minTabSpacing };
+  const layerOptions = Array.from({ length: maxLayers - minLayers + 1 }, (_, i) => minLayers + i);
+  if (T.conduit) {
+    const sizes = T.D.map((D, i) => [D, T.Di[i]]).filter(([D]) => D >= minW && D <= maxW);
+    if (mode === 'existant' && !sizes.some(([D]) => D === minW)) return { error: `Ø${minW} mm n’est pas une dimension catalogue de ce conduit.` };
+    for (let n = minTab; n <= maxTab; n++) for (const [D, Di] of sizes) {
+      const lots = split(cables, n, mode === 'existant'), sols = lots.map(l => layoutConduit(l, D, Di, settings));
+      if (sols.every(Boolean)) return { type: typeName, cables, trays: sols, params: settings, label: `${n} x Ø${D} mm` };
+    }
+    return { error: 'Aucun conduit ne convient dans les dimensions et quantités indiquées.' };
+  }
+  const sizes = mode === 'existant' ? [[minW, minH]] : [];
+  if (mode !== 'existant') T.W.forEach(W => T.H.forEach(H => { if (W >= minW && W <= maxW && H >= minH && H <= maxH) sizes.push([W, H]); }));
   sizes.sort((a, b) => a[0] * a[1] - b[0] * b[1] || a[0] - b[0]);
-  for (let n = 1; n <= p.tabMax; n++) for (const [W, H] of sizes) {
-    let lots;
-    if (p.sep === 'tablettes') { const g = groupBy(cables); if (n < g.length) continue; lots = []; g.forEach((gr, i) => lots.push(...split(gr.cables, Math.max(1, Math.floor(n / g.length) + (i < n % g.length ? 1 : 0))))); }
-    else lots = split(cables, n);
-    const pp = p.sep === 'tablettes' ? { ...p, sep: 'non' } : p;
+  for (let n = minTab; n <= maxTab; n++) for (const [W, H] of sizes) for (const maxLayer of layerOptions) {
+    let lots, lotCats;
+    if (p.sep === 'tablettes') {
+      const groups = groupBy(cables); if (n < groups.length) continue;
+      lots = []; lotCats = [];
+      groups.forEach((gr, i) => {
+        const count = Math.max(1, Math.floor(n / groups.length) + (i < n % groups.length ? 1 : 0));
+        const groupLots = split(gr.cables, count, mode === 'existant');
+        lots.push(...groupLots); lotCats.push(...groupLots.map(() => gr.cat));
+      });
+    } else { lots = split(cables, n, mode === 'existant'); lotCats = lots.map(() => null); }
+    const pp = { ...settings, maxLayers, ...(p.sep === 'tablettes' ? { sep: 'non' } : {}) };
     const sols = lots.map(l => layoutTray(l, W, H, pp));
     if (sols.every(Boolean)) {
-      sols.forEach((s, i) => s.cat = p.sep === 'tablettes' ? lots[i][0].cat : null);
-      return { type: typeName, cables, trays: sols, label: `${sols.length} tablette(s) ${W} x ${H} mm` };
+      sols.forEach((s, i) => s.cat = lotCats[i]);
+      return { type: typeName, cables, trays: sols, params: { ...settings, maxLayers }, label: `${sols.length} tablette(s) ${W} x ${H} mm` };
     }
   }
-  return { error: 'Aucune taille ne convient : augmentez la taille maxi, le nombre de couches ou le nombre de tablettes.' };
+  return { error: mode === 'existant' ? 'Les dimensions fixes du cheminement ne conviennent pas aux câbles.' : 'Aucune taille ne convient dans les plages indiquées.' };
 }
