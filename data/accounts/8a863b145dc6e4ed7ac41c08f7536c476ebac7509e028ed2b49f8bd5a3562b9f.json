@@ -39,10 +39,30 @@
                   "cat": "CFA",
                   "d": ""
                 }
-              ]
+              ],
+              "mode": "existant",
+              "rules": {
+                "minW": 110,
+                "maxW": 110,
+                "minH": 105,
+                "maxH": 105,
+                "minReserve": 30,
+                "maxReserve": 30,
+                "minLayers": 10,
+                "maxLayers": 10,
+                "minGap": 2,
+                "maxGap": 2,
+                "minTab": 12,
+                "maxTab": 12,
+                "minSepDist": 200,
+                "maxSepDist": 200,
+                "minTabSpacing": 200,
+                "maxTabSpacing": 200,
+                "sep": "tablettes"
+              }
             }
           ],
-          "updated": "2026-12-16T10:22:25.363Z"
+          "updated": "2026-12-17T08:19:10.405Z"
         }
       },
       "affaire": "P.1020713.3.23",
