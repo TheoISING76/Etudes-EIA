@@ -40,7 +40,7 @@
                   "d": ""
                 }
               ],
-              "mode": "dimensionner",
+              "mode": "existant",
               "rules": {
                 "minW": 110,
                 "maxW": 110,
@@ -62,7 +62,7 @@
               }
             }
           ],
-          "updated": "2026-12-17T08:19:17.328Z"
+          "updated": "2026-12-18T09:01:03.875Z"
         }
       },
       "affaire": "P.1020713.3.23",
